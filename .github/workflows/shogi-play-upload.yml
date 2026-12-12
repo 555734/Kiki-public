@@ -1,0 +1,64 @@
+name: AI Shogi Kento Play draft upload
+# Uploads the signed AAB that 555734/shogiKento's own CI built to Google Play's
+# production track as a DRAFT. Nothing is sent for review here.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'shogiKento Actions run that built the AAB'
+        required: true
+        default: '48224050805'
+      version_code:
+        required: true
+        default: '29'
+      version_name:
+        required: true
+        default: '1.20.0'
+      aab_sha256:
+        required: true
+        default: 'f611c5bee21e51ee2240c126c154be9973c57b7ca2137679cdd8e3b19ccba81d'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/shogi-play-upload.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: shogi-play-upload
+  cancel-in-progress: false
+env:
+  RUN_ID: ${{ inputs.run_id || '48224050805' }}
+  VERSION_CODE: ${{ inputs.version_code || '29' }}
+  VERSION_NAME: ${{ inputs.version_name || '1.20.0' }}
+  AAB_SHA256: ${{ inputs.aab_sha256 || 'f611c5bee21e51ee2240c126c154be9973c57b7ca2137679cdd8e3b19ccba81d' }}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download the shogiKento Play artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: AI-Shogi-Kento-Play-Release-${{ env.RUN_ID }}
+          repository: 555734/shogiKento
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+          path: shogi-aab
+      - name: Fetch release notes from the same shogiKento commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA=$(gh api "repos/555734/shogiKento/actions/runs/$RUN_ID" --jq .head_sha)
+          gh api "repos/555734/shogiKento/contents/ios/scripts/whats_new_${VERSION_NAME}.txt?ref=$SHA" --jq .content | base64 -d > notes.txt
+          test -s notes.txt
+          ls -l shogi-aab
+      - run: python3 -m pip install --disable-pip-version-check cryptography==50.0.1
+      - name: Upload to Play production as a draft (not sent for review)
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          AAB_PATH: shogi-aab/AI-Shogi-Kento-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
+          RELEASE_NAME: ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})
+          NOTES_PATH: notes.txt
+        run: python3 tools/shogi-play-upload.py
