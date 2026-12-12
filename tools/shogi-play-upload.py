@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Upload one AI Shogi Kento bundle to Google Play's production track as a DRAFT.
 
-Nothing is sent for review: the edit is committed with changesNotSentForReview,
-so the release waits in Play Console until someone sends it. Only non-secret
-store state is printed.
+The release is only a draft, so it is not reviewed until someone rolls it out in
+Play Console. The edit is committed with changesNotSentForReview; if the app sends
+changes for review automatically, Play refuses that flag, and the draft-only edit is
+committed without it. Only non-secret store state is printed.
 """
 import hashlib
 import json
@@ -97,9 +98,15 @@ def main():
                  "releaseNotes": [{"language": "ja-JP", "text": notes}]}
         call(API + f"/edits/{edit}/tracks/production", bearer, "PUT",
              {"track": "production", "releases": keep + [draft]})
-        call(API + f"/edits/{edit}:commit?changesNotSentForReview=true", bearer, "POST", {})
+        try:
+            call(API + f"/edits/{edit}:commit?changesNotSentForReview=true", bearer, "POST", {})
+        except SystemExit as err:
+            if "sent for review automatically" not in str(err):
+                raise
+            print("Retrying the draft-only commit without changesNotSentForReview.")
+            call(API + f"/edits/{edit}:commit", bearer, "POST", {})
         committed = True
-        print(f"Committed: production draft '{release_name}' with version code {version_code}. Not sent for review.")
+        print(f"Committed: production draft '{release_name}' with version code {version_code}. Draft only, not rolled out.")
     finally:
         if not committed:
             try:
