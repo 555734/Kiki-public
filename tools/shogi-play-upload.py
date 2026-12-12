@@ -66,6 +66,9 @@ def main():
     want_sha = os.environ["AAB_SHA256"].lower()
     version_code = int(os.environ["VERSION_CODE"])
     release_name = os.environ["RELEASE_NAME"]
+    status = os.environ.get("RELEASE_STATUS", "draft")
+    if status not in ("draft", "completed"):
+        sys.exit("RELEASE_STATUS must be draft or completed")
     notes = open(os.environ["NOTES_PATH"], encoding="utf-8").read().strip()
     blob = open(aab, "rb").read()
     got_sha = hashlib.sha256(blob).hexdigest()
@@ -93,11 +96,21 @@ def main():
                 sys.exit(f"Uploaded bundle has version code {up['versionCode']}, expected {version_code}")
             print(f"Bundle uploaded: version code {up['versionCode']}")
         prod = next((t for t in tracks if t.get("track") == "production"), {"track": "production", "releases": []})
-        keep = [r for r in prod.get("releases", []) if r.get("status") != "draft"]
-        draft = {"name": release_name, "versionCodes": [str(version_code)], "status": "draft",
-                 "releaseNotes": [{"language": "ja-JP", "text": notes}]}
+        for r in prod.get("releases", []):
+            print(f"Production before: {r.get('name')} codes={r.get('versionCodes')} status={r.get('status')}")
+        release = {"name": release_name, "versionCodes": [str(version_code)], "status": status,
+                   "releaseNotes": [{"language": "ja-JP", "text": notes}]}
+        if status == "completed":
+            releases = [release]
+        else:
+            releases = [r for r in prod.get("releases", []) if r.get("status") != "draft"] + [release]
         call(API + f"/edits/{edit}/tracks/production", bearer, "PUT",
-             {"track": "production", "releases": keep + [draft]})
+             {"track": "production", "releases": releases})
+        if status == "completed":
+            call(API + f"/edits/{edit}:commit", bearer, "POST", {})
+            committed = True
+            print(f"Committed: production release '{release_name}' ({version_code}) rolled out to 100%; Play sends it for review.")
+            return
         try:
             call(API + f"/edits/{edit}:commit?changesNotSentForReview=true", bearer, "POST", {})
         except SystemExit as err:

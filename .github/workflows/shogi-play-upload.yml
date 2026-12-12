@@ -17,9 +17,12 @@ on:
       aab_sha256:
         required: true
         default: 'f611c5bee21e51ee2240c126c154be9973c57b7ca2137679cdd8e3b19ccba81d'
-  push:
-    branches: [main]
-    paths: ['.github/workflows/shogi-play-upload.yml']
+      release_status:
+        description: 'draft keeps it unreleased; completed rolls it out and sends it for review'
+        required: true
+        default: 'draft'
+        type: choice
+        options: [draft, completed]
 permissions:
   contents: read
   actions: read
@@ -31,6 +34,7 @@ env:
   VERSION_CODE: ${{ inputs.version_code || '29' }}
   VERSION_NAME: ${{ inputs.version_name || '1.20.0' }}
   AAB_SHA256: ${{ inputs.aab_sha256 || 'f611c5bee21e51ee2240c126c154be9973c57b7ca2137679cdd8e3b19ccba81d' }}
+  RELEASE_STATUS: ${{ inputs.release_status || 'draft' }}
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -55,7 +59,7 @@ jobs:
           test -s notes.txt
           ls -l shogi-aab
       - run: python3 -m pip install --disable-pip-version-check cryptography==50.0.1
-      - name: Upload to Play production as a draft (not sent for review)
+      - name: Upload to Play production (draft, or rolled out when release_status is completed)
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           AAB_PATH: shogi-aab/AI-Shogi-Kento-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
