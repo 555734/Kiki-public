@@ -1,0 +1,45 @@
+name: signing key fingerprint check
+# Temporary: prints only public certificate fingerprints of upload keys; no secret values are printed.
+on:
+  push:
+    branches: [claude/key-fingerprint-check]
+permissions:
+  contents: read
+jobs:
+  repo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: bash fp.sh
+        env:
+          KS_ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_SHOGI_UPLOAD_KEYSTORE_BASE64: ${{ secrets.SHOGI_UPLOAD_KEYSTORE_BASE64 }}
+          KS_UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KS_UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          PW_A1: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          PW_A2: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PW_S1: ${{ secrets.SHOGI_UPLOAD_KEYSTORE_PASSWORD }}
+          PW_S2: ${{ secrets.SHOGI_UPLOAD_KEY_PASSWORD }}
+          PW_S3: ${{ secrets.SHOGI_UPLOAD_STORE_PASSWORD }}
+          PW_U1: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          PW_U2: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+  google-play-env:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: google-play
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: bash fp.sh
+        env:
+          KS_ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_SHOGI_UPLOAD_KEYSTORE_BASE64: ${{ secrets.SHOGI_UPLOAD_KEYSTORE_BASE64 }}
+          KS_UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KS_UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          PW_A1: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          PW_A2: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PW_S1: ${{ secrets.SHOGI_UPLOAD_KEYSTORE_PASSWORD }}
+          PW_S2: ${{ secrets.SHOGI_UPLOAD_KEY_PASSWORD }}
+          PW_S3: ${{ secrets.SHOGI_UPLOAD_STORE_PASSWORD }}
+          PW_U1: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          PW_U2: ${{ secrets.UPLOAD_KEY_PASSWORD }}
